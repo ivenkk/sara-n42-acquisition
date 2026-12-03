@@ -38,31 +38,37 @@ body {
 
 .brand {
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.85rem;
+  gap: 1rem;
   min-width: 0;
 }
 
 .brand-logo {
   display: block;
-  width: 64px;
+  width: 96px;
   height: auto;
-  max-height: 56px;
+  max-height: 88px;
   object-fit: contain;
   flex: 0 0 auto;
 }
 
 .brand-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: 1.75rem;
   letter-spacing: 0.05em;
   font-weight: 750;
   color: var(--accent);
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 .brand p {
@@ -290,11 +296,11 @@ button:disabled {
     align-items: flex-start;
   }
   .brand-logo {
-    width: 52px;
-    max-height: 46px;
+    width: 76px;
+    max-height: 70px;
   }
   .brand h1 {
-    font-size: 1.35rem;
+    font-size: 1.45rem;
   }
   .field.actions {
     flex-wrap: wrap;
