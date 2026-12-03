@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import io
 import zipfile
 from pathlib import Path
@@ -8,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from sara_n42.app import create_app
 from sara_n42.config import load_config
+from sara_n42.n42_parser import CSV_HEADERS, CSV_NUCLIDE_COLUMNS
 
 
 def _seed_sample(cfg, fixtures_dir: Path, host: str, filename: str) -> None:
@@ -60,6 +62,8 @@ def test_api_files_and_spectrum(sample_config: Path, fixtures_dir: Path):
     assert 'id="end-time"' in r.text
     assert 'class="time-24h"' in r.text
     assert 'type="datetime-local"' not in r.text
+    assert 'id="btn-download-csv"' in r.text
+    assert "导出 CSV" in r.text
 
 
 def test_api_spectra_latest(sample_config: Path, fixtures_dir: Path):
@@ -223,6 +227,58 @@ def test_api_search_count_and_zip(sample_config: Path, fixtures_dir: Path):
 
     r = client.get(
         "/api/search/download",
+        params={
+            "start": "2026-11-21T00:00",
+            "end": "2026-11-21T23:59",
+        },
+    )
+    assert r.status_code == 404
+
+
+def test_api_search_download_csv(sample_config: Path, fixtures_dir: Path):
+    cfg = load_config(sample_config)
+    _seed_sample(cfg, fixtures_dir, "192.168.4.136", "demo_5min.n42")
+
+    app = create_app(cfg, start_scheduler=False)
+    client = TestClient(app)
+
+    r = client.get(
+        "/api/search/download.csv",
+        params={
+            "start": "2026-11-20T00:00",
+            "end": "2026-11-20T23:59",
+            "host": "192.168.4.136",
+        },
+    )
+    assert r.status_code == 200
+    assert "text/csv" in r.headers["content-type"]
+    assert "sara_n42_" in r.headers.get("content-disposition", "")
+    assert ".csv" in r.headers.get("content-disposition", "")
+
+    text = r.content.decode("utf-8-sig")
+    reader = csv.reader(io.StringIO(text))
+    rows = list(reader)
+    assert rows[0] == list(CSV_HEADERS)
+    assert len(rows) == 2
+    data_row = rows[1]
+    assert data_row[0] == "demo_5min.n42"
+    assert data_row[1] == "2026-11-20 20:00:00"
+    assert data_row[2] == "9.550e-02 uSv/h"
+    # Columns 4–12 follow CSV_NUCLIDE_COLUMNS order; Pb-214 omitted in fixture → empty.
+    assert data_row[3 : 3 + len(CSV_NUCLIDE_COLUMNS)] == [
+        "381.864",
+        "28.5169",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "0",
+        "",
+    ]
+
+    r = client.get(
+        "/api/search/download.csv",
         params={
             "start": "2026-11-21T00:00",
             "end": "2026-11-21T23:59",

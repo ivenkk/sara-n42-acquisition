@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -24,6 +26,26 @@ _UNKNOWN = "未知"
 _BEIJING_FIXED = timezone(timedelta(hours=8))
 # Naive N42 / filename timestamps are treated as UTC (N42 convention).
 _NAIVE_ASSUMED_TZ = timezone.utc
+
+# Ordered nuclide columns for search-page CSV export (verified against SARA N42).
+# Activities come from NuclideAnalysis/Nuclide/NuclideActivity; missing → empty cell.
+CSV_NUCLIDE_COLUMNS: tuple[str, ...] = (
+    "K-40",
+    "Bi-214",
+    "Am-241",
+    "Co-60",
+    "Cs-137",
+    "I-133",
+    "Ru-103",
+    "Te-129",
+    "Pb-214",
+)
+CSV_HEADERS: tuple[str, ...] = (
+    "文件名",
+    "测量时间",
+    "剂量率",
+    *CSV_NUCLIDE_COLUMNS,
+)
 
 
 def _resolve_display_tz():
@@ -53,6 +75,9 @@ class SpectrumData:
     dose_rate: float | None = None
     dose_rate_unit: str | None = None
     dose_rate_display: str = _UNKNOWN
+    # NuclideName → NuclideActivity (Bq per NuclideAnalysis/@ActivityUnits).
+    # Only names with a parseable NuclideActivity child are present; absent → empty CSV cell.
+    nuclide_activities: dict[str, float] = field(default_factory=dict)
     error: str | None = None
 
 
@@ -246,6 +271,75 @@ def _parse_dose_rate(root: ET.Element) -> tuple[float | None, str | None, str]:
     return None, None, _UNKNOWN
 
 
+def _parse_nuclide_activities(root: ET.Element) -> dict[str, float]:
+    """
+    Read NuclideAnalysis → Nuclide → NuclideName + NuclideActivity.
+
+    Verified against SARA N42.42 files under data/: each identified nuclide is a
+    direct child of NuclideAnalysis with NuclideName / NuclideActivity text.
+    Units come from NuclideAnalysis/@ActivityUnits (typically ``Bq``).
+    Only entries with a parseable NuclideActivity are returned; a missing
+    NuclideActivity element means the nuclide is absent from the map (CSV cell
+    left empty). A present ``0`` is kept as 0.0.
+    """
+    activities: dict[str, float] = {}
+    for el in root.iter():
+        if _local(el.tag) != "NuclideAnalysis":
+            continue
+        for child in el:
+            if _local(child.tag) != "Nuclide":
+                continue
+            name: str | None = None
+            activity: float | None = None
+            for sub in child:
+                local = _local(sub.tag)
+                if local == "NuclideName" and sub.text:
+                    name = sub.text.strip()
+                elif local == "NuclideActivity" and sub.text is not None:
+                    text = sub.text.strip()
+                    if not text:
+                        continue
+                    try:
+                        activity = float(text)
+                    except ValueError:
+                        continue
+            if name and activity is not None:
+                activities[name] = activity
+    return activities
+
+
+def _format_activity(value: float) -> str:
+    """Compact numeric text for CSV cells (0 stays ``0``)."""
+    if value == 0:
+        return "0"
+    return f"{value:g}"
+
+
+def spectrum_csv_row(data: SpectrumData) -> list[str]:
+    """One CSV data row matching :data:`CSV_HEADERS` column order."""
+    row = [
+        data.filename,
+        data.measurement_time_display,
+        data.dose_rate_display,
+    ]
+    for name in CSV_NUCLIDE_COLUMNS:
+        if name in data.nuclide_activities:
+            row.append(_format_activity(data.nuclide_activities[name]))
+        else:
+            row.append("")
+    return row
+
+
+def build_search_csv(rows: list[SpectrumData]) -> bytes:
+    """UTF-8 BOM CSV so Excel opens Chinese headers correctly."""
+    buf = io.StringIO(newline="")
+    writer = csv.writer(buf)
+    writer.writerow(CSV_HEADERS)
+    for data in rows:
+        writer.writerow(spectrum_csv_row(data))
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def parse_n42(path: Path | str) -> SpectrumData:
     """
     Parse one .n42 file.
@@ -287,6 +381,7 @@ def parse_n42(path: Path | str) -> SpectrumData:
             source = "filename"
 
     dose_rate, dose_rate_unit, dose_rate_display = _parse_dose_rate(root)
+    nuclide_activities = _parse_nuclide_activities(root)
 
     counts: list[float] = []
     for el in root.iter():
@@ -309,6 +404,7 @@ def parse_n42(path: Path | str) -> SpectrumData:
             dose_rate=dose_rate,
             dose_rate_unit=dose_rate_unit,
             dose_rate_display=dose_rate_display,
+            nuclide_activities=nuclide_activities,
             error="未找到 ChannelData 能谱数据",
         )
 
@@ -336,6 +432,7 @@ def parse_n42(path: Path | str) -> SpectrumData:
         dose_rate=dose_rate,
         dose_rate_unit=dose_rate_unit,
         dose_rate_display=dose_rate_display,
+        nuclide_activities=nuclide_activities,
         error=None,
     )
 

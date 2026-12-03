@@ -5,12 +5,16 @@ from zoneinfo import ZoneInfoNotFoundError
 
 from sara_n42 import n42_parser
 from sara_n42.n42_parser import (
+    CSV_HEADERS,
+    CSV_NUCLIDE_COLUMNS,
     _BEIJING_FIXED,
     _format_time,
     _resolve_display_tz,
     _to_beijing,
+    build_search_csv,
     measurement_time_from_filename,
     parse_n42,
+    spectrum_csv_row,
 )
 
 
@@ -27,6 +31,43 @@ def test_parse_n42_spectrum(fixtures_dir: Path):
     assert data.dose_rate == 9.550e-02
     assert data.dose_rate_unit == "uSv/h"
     assert data.dose_rate_display == "9.550e-02 uSv/h"
+    # NuclideAnalysis/Nuclide/NuclideActivity
+    assert data.nuclide_activities["K-40"] == 381.864
+    assert data.nuclide_activities["Bi-214"] == 28.5169
+    assert data.nuclide_activities["Am-241"] == 0.0
+    assert "Pb-214" not in data.nuclide_activities
+
+
+def test_csv_column_order_and_missing_nuclide(fixtures_dir: Path):
+    data = parse_n42(fixtures_dir / "sample_5min.n42")
+    assert CSV_NUCLIDE_COLUMNS == (
+        "K-40",
+        "Bi-214",
+        "Am-241",
+        "Co-60",
+        "Cs-137",
+        "I-133",
+        "Ru-103",
+        "Te-129",
+        "Pb-214",
+    )
+    assert CSV_HEADERS[:3] == ("文件名", "测量时间", "剂量率")
+    assert CSV_HEADERS[3:] == CSV_NUCLIDE_COLUMNS
+
+    row = spectrum_csv_row(data)
+    assert len(row) == len(CSV_HEADERS)
+    assert row[0] == "sample_5min.n42"
+    assert row[1] == "2026-11-20 20:00:00"
+    assert row[2] == "9.550e-02 uSv/h"
+    assert row[3] == "381.864"  # K-40
+    assert row[4] == "28.5169"  # Bi-214
+    assert row[5] == "0"  # Am-241 present but undetected
+    assert row[-1] == ""  # Pb-214 missing → empty cell
+
+    payload = build_search_csv([data]).decode("utf-8-sig")
+    lines = payload.strip().splitlines()
+    assert lines[0] == ",".join(CSV_HEADERS)
+    assert lines[1].endswith(",0,0,0,0,0,")  # zeros then empty Pb-214
 
 
 def test_parse_n42_dose_rate_missing(tmp_path: Path):
@@ -49,6 +90,7 @@ def test_parse_n42_dose_rate_missing(tmp_path: Path):
     assert data.dose_rate is None
     assert data.dose_rate_unit is None
     assert data.dose_rate_display == "未知"
+    assert data.nuclide_activities == {}
 
 
 def test_parse_n42_dose_rate_normalized_scientific(tmp_path: Path):

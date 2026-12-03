@@ -20,11 +20,42 @@
       <GrossCounts>152128</GrossCounts>
     </CountDoseData>
     <AnalysisResults>
-      <NuclideAnalysis>
+      <NuclideAnalysis ActivityUnits="Bq" AlgorithmDescription="Quick IDENTIFY" sara:ActivityRelation="l">
         <Nuclide>
+          <Remark>ReferenceNuclide</Remark>
           <NuclideName>K-40</NuclideName>
+          <NuclideActivity>381.864</NuclideActivity>
           <sara:DoseRate Units="uSv" envinet:TimeRelation="h">2.332e-02 1.990e-02 2.674e-02</sara:DoseRate>
         </Nuclide>
+        <Nuclide>
+          <NuclideName>Bi-214</NuclideName>
+          <NuclideActivity>28.5169</NuclideActivity>
+        </Nuclide>
+        <Nuclide>
+          <NuclideName>Am-241</NuclideName>
+          <NuclideActivity>0</NuclideActivity>
+        </Nuclide>
+        <Nuclide>
+          <NuclideName>Co-60</NuclideName>
+          <NuclideActivity>0</NuclideActivity>
+        </Nuclide>
+        <Nuclide>
+          <NuclideName>Cs-137</NuclideName>
+          <NuclideActivity>0</NuclideActivity>
+        </Nuclide>
+        <Nuclide>
+          <NuclideName>I-133</NuclideName>
+          <NuclideActivity>0</NuclideActivity>
+        </Nuclide>
+        <Nuclide>
+          <NuclideName>Ru-103</NuclideName>
+          <NuclideActivity>0</NuclideActivity>
+        </Nuclide>
+        <Nuclide>
+          <NuclideName>Te-129</NuclideName>
+          <NuclideActivity>0</NuclideActivity>
+        </Nuclide>
+        <!-- Pb-214 intentionally omitted: CSV cell must stay empty when NuclideActivity is absent -->
       </NuclideAnalysis>
     </AnalysisResults>
   </Measurement>

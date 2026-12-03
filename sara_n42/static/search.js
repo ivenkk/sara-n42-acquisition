@@ -6,6 +6,7 @@
   const endTime = document.getElementById("end-time");
   const btnSearch = document.getElementById("btn-search");
   const btnDownload = document.getElementById("btn-download");
+  const btnDownloadCsv = document.getElementById("btn-download-csv");
   const hint = document.getElementById("search-hint");
   const countEl = document.getElementById("search-count");
   const errorEl = document.getElementById("search-error");
@@ -72,12 +73,17 @@
     return params;
   }
 
+  function setExportEnabled(enabled) {
+    btnDownload.disabled = !enabled;
+    btnDownloadCsv.disabled = !enabled;
+  }
+
   function showError(msg) {
     errorEl.classList.remove("hidden");
     errorEl.textContent = msg;
     countEl.classList.add("hidden");
     hint.classList.add("hidden");
-    btnDownload.disabled = true;
+    setExportEnabled(false);
     lastQuery = null;
   }
 
@@ -87,7 +93,7 @@
     countEl.classList.remove("hidden");
     const scope = data.host ? `仪器 ${data.host}` : "全部仪器";
     countEl.textContent = `${scope}：匹配 ${data.count} 个文件`;
-    btnDownload.disabled = data.count === 0;
+    setExportEnabled(data.count > 0);
   }
 
   async function runSearch() {
@@ -129,13 +135,21 @@
     window.location.href = url;
   }
 
+  function runDownloadCsv() {
+    if (!lastQuery) return;
+    const url = `/api/search/download.csv?${lastQuery.toString()}`;
+    setStatus("正在导出 CSV…");
+    window.location.href = url;
+  }
+
   function invalidateDownload() {
-    btnDownload.disabled = true;
+    setExportEnabled(false);
     lastQuery = null;
   }
 
   btnSearch.addEventListener("click", () => runSearch());
   btnDownload.addEventListener("click", () => runDownload());
+  btnDownloadCsv.addEventListener("click", () => runDownloadCsv());
   [startDate, startTime, endDate, endTime, hostSelect].forEach((el) => {
     el.addEventListener("change", invalidateDownload);
     el.addEventListener("input", invalidateDownload);
