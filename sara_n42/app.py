@@ -48,7 +48,7 @@ def create_app(
         store.stop_watching()
 
     app = FastAPI(
-        title="SARA N42 采集与展示",
+        title="SARA LDXY 采集与展示",
         version="1.0.0",
         lifespan=lifespan,
     )

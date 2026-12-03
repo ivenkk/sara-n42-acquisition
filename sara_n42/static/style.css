@@ -1,13 +1,14 @@
 :root {
-  --bg: #f3f5f2;
+  --bg: #f2f5f9;
   --panel: #ffffff;
-  --ink: #1a2420;
-  --muted: #5c6b63;
-  --line: #d5ddd7;
-  --accent: #1f6f54;
-  --accent-soft: #e4f2ec;
+  --ink: #152033;
+  --muted: #5a6a7d;
+  --line: #d5dde8;
+  --accent: #1a4f8c;
+  --accent-soft: #e8f0f8;
+  --accent-border: #b7cce3;
   --danger: #a33b2b;
-  --shadow: 0 1px 0 rgba(26, 36, 32, 0.04);
+  --shadow: 0 1px 0 rgba(21, 32, 51, 0.04);
   font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
@@ -16,8 +17,8 @@
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 500px at 10% -10%, #dceadf 0%, transparent 55%),
-    radial-gradient(900px 400px at 100% 0%, #e8efe4 0%, transparent 50%),
+    radial-gradient(1200px 500px at 8% -12%, #d9e6f4 0%, transparent 55%),
+    radial-gradient(900px 420px at 100% 0%, #e8eef6 0%, transparent 50%),
     var(--bg);
   color: var(--ink);
   min-height: 100vh;
@@ -27,25 +28,47 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem 2rem;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.5rem 1rem;
+  padding: 0.95rem 1.5rem 0.9rem;
   border-bottom: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.82);
   backdrop-filter: blur(8px);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.brand-logo {
+  display: block;
+  width: 64px;
+  height: auto;
+  max-height: 56px;
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+
+.brand-text {
+  min-width: 0;
 }
 
 .brand h1 {
   margin: 0;
-  font-size: 1.6rem;
-  letter-spacing: 0.04em;
-  font-weight: 700;
+  font-size: 1.55rem;
+  letter-spacing: 0.05em;
+  font-weight: 750;
+  color: var(--accent);
+  line-height: 1.15;
 }
 
 .brand p {
-  margin: 0.15rem 0 0;
+  margin: 0.2rem 0 0;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
 .nav {
@@ -71,7 +94,7 @@ body {
 .nav-link.active {
   color: var(--accent);
   background: var(--accent-soft);
-  border-color: #b7d7c7;
+  border-color: var(--accent-border);
   font-weight: 600;
 }
 
@@ -265,6 +288,13 @@ button:disabled {
 @media (max-width: 700px) {
   .top {
     align-items: flex-start;
+  }
+  .brand-logo {
+    width: 52px;
+    max-height: 46px;
+  }
+  .brand h1 {
+    font-size: 1.35rem;
   }
   .field.actions {
     flex-wrap: wrap;
