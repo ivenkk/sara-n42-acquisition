@@ -69,12 +69,27 @@
       </div>
       <div class="field actions">
         <button type="button" id="btn-search">检索</button>
-        <button type="button" id="btn-download" disabled>下载 ZIP</button>
+        <button
+          type="button"
+          id="btn-download"
+          title="按当前时间范围打包下载匹配的 .n42"
+        >
+          下载 ZIP
+        </button>
+        <button
+          type="button"
+          id="btn-download-csv"
+          title="按当前时间范围导出核素活度 CSV"
+        >
+          导出 CSV
+        </button>
       </div>
     </section>
 
     <section class="search-result" aria-live="polite">
-      <p id="search-hint" class="muted">选择日期与 24 小时制时间（HH:MM）后检索。结果只显示匹配数量，不列出文件名。</p>
+      <p id="search-hint" class="muted">
+        选择仪器与测量时间范围后，可先点「检索」查看匹配数量，或直接「下载 ZIP / 导出 CSV」（无匹配时会提示）。结果只显示数量，不列出文件名。
+      </p>
       <p id="search-count" class="count hidden"></p>
       <p id="search-error" class="error hidden"></p>
     </section>
@@ -87,6 +102,6 @@
   <script>
     window.SARA_UI = { page: "search" };
   </script>
-  <script src="/static/search.js"></script>
+  <script src="/static/search.js?v=csv-export-2"></script>
 </body>
 </html>

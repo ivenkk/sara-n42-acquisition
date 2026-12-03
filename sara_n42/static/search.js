@@ -6,14 +6,18 @@
   const endTime = document.getElementById("end-time");
   const btnSearch = document.getElementById("btn-search");
   const btnDownload = document.getElementById("btn-download");
+  const btnDownloadCsv = document.getElementById("btn-download-csv");
   const hint = document.getElementById("search-hint");
   const countEl = document.getElementById("search-count");
   const errorEl = document.getElementById("search-error");
   const statusLine = document.getElementById("status-line");
 
   const TIME_24H = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  const EXPORT_NEED_MATCH =
+    "请先检索且匹配数大于 0，或直接点击导出（将按当前时间范围检查）";
 
   let lastQuery = null;
+  let lastCount = 0;
 
   function setStatus(text) {
     statusLine.textContent = text;
@@ -72,13 +76,36 @@
     return params;
   }
 
+  function formLooksValid() {
+    try {
+      queryParams();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function setExportEnabled(enabled) {
+    btnDownload.disabled = !enabled;
+    btnDownloadCsv.disabled = !enabled;
+    const title = enabled ? "" : EXPORT_NEED_MATCH;
+    btnDownload.title = title;
+    btnDownloadCsv.title = title;
+    btnDownload.setAttribute("aria-disabled", enabled ? "false" : "true");
+    btnDownloadCsv.setAttribute("aria-disabled", enabled ? "false" : "true");
+  }
+
+  function syncExportAvailability() {
+    // Allow ZIP/CSV whenever the current range is valid. Export clicks
+    // preflight /api/search so empty ranges still get a clear error.
+    setExportEnabled(formLooksValid());
+  }
+
   function showError(msg) {
     errorEl.classList.remove("hidden");
     errorEl.textContent = msg;
     countEl.classList.add("hidden");
     hint.classList.add("hidden");
-    btnDownload.disabled = true;
-    lastQuery = null;
   }
 
   function showCount(data) {
@@ -86,8 +113,13 @@
     hint.classList.add("hidden");
     countEl.classList.remove("hidden");
     const scope = data.host ? `仪器 ${data.host}` : "全部仪器";
-    countEl.textContent = `${scope}：匹配 ${data.count} 个文件`;
-    btnDownload.disabled = data.count === 0;
+    const n = Number(data.count) || 0;
+    lastCount = n;
+    countEl.textContent =
+      n > 0
+        ? `${scope}：匹配 ${n} 个文件（可下载 ZIP / 导出 CSV）`
+        : `${scope}：匹配 0 个文件（请调整时间范围后再试）`;
+    syncExportAvailability();
   }
 
   async function runSearch() {
@@ -96,6 +128,9 @@
       params = queryParams();
     } catch (err) {
       showError(err.message || String(err));
+      setExportEnabled(false);
+      lastQuery = null;
+      lastCount = 0;
       setStatus("检索条件不完整");
       return;
     }
@@ -106,43 +141,101 @@
       const resp = await fetch(`/api/search?${params.toString()}`);
       const body = await resp.json().catch(() => ({}));
       if (!resp.ok) {
-        showError(body.detail || `检索失败: HTTP ${resp.status}`);
+        const detail = body.detail || `检索失败: HTTP ${resp.status}`;
+        showError(detail);
+        lastQuery = null;
+        lastCount = 0;
+        syncExportAvailability();
         setStatus(`检索失败: HTTP ${resp.status}`);
         return;
       }
       lastQuery = params;
       showCount(body);
-      setStatus(`检索完成：${body.count} 个文件`);
+      setStatus(
+        body.count > 0
+          ? `检索完成：${body.count} 个文件，可导出`
+          : `检索完成：0 个文件`
+      );
     } catch (err) {
       showError(String(err));
+      lastQuery = null;
+      lastCount = 0;
+      syncExportAvailability();
       setStatus("检索失败");
     } finally {
       btnSearch.disabled = false;
     }
   }
 
-  function runDownload() {
-    if (!lastQuery) return;
-    const url = `/api/search/download?${lastQuery.toString()}`;
-    setStatus("正在打包下载…");
-    // Navigate so the browser handles the ZIP download.
-    window.location.href = url;
+  async function preflightOrReuse(params) {
+    if (lastQuery && lastQuery.toString() === params.toString() && lastCount > 0) {
+      return lastCount;
+    }
+    const resp = await fetch(`/api/search?${params.toString()}`);
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(body.detail || `检索失败: HTTP ${resp.status}`);
+    }
+    lastQuery = params;
+    showCount(body);
+    return Number(body.count) || 0;
   }
 
-  function invalidateDownload() {
+  async function runExport(kind) {
+    let params;
+    try {
+      params = queryParams();
+    } catch (err) {
+      showError(err.message || String(err));
+      setStatus("导出条件不完整");
+      return;
+    }
+
+    setStatus(kind === "csv" ? "正在检查并导出 CSV…" : "正在检查并打包 ZIP…");
     btnDownload.disabled = true;
+    btnDownloadCsv.disabled = true;
+    btnSearch.disabled = true;
+    try {
+      const count = await preflightOrReuse(params);
+      if (count <= 0) {
+        showError("没有符合条件的文件，无法导出。请调整时间范围后先检索。");
+        setStatus("没有可导出的文件");
+        syncExportAvailability();
+        return;
+      }
+      const path =
+        kind === "csv" ? "/api/search/download.csv" : "/api/search/download";
+      setStatus(kind === "csv" ? "正在导出 CSV…" : "正在打包下载…");
+      window.location.href = `${path}?${params.toString()}`;
+    } catch (err) {
+      showError(err.message || String(err));
+      setStatus("导出失败");
+      syncExportAvailability();
+    } finally {
+      btnSearch.disabled = false;
+      // Keep exports enabled if the form is still valid; browser navigation
+      // usually unloads this page for a successful download.
+      syncExportAvailability();
+    }
+  }
+
+  function onFormChanged() {
     lastQuery = null;
+    lastCount = 0;
+    syncExportAvailability();
   }
 
   btnSearch.addEventListener("click", () => runSearch());
-  btnDownload.addEventListener("click", () => runDownload());
+  btnDownload.addEventListener("click", () => runExport("zip"));
+  btnDownloadCsv.addEventListener("click", () => runExport("csv"));
   [startDate, startTime, endDate, endTime, hostSelect].forEach((el) => {
-    el.addEventListener("change", invalidateDownload);
-    el.addEventListener("input", invalidateDownload);
+    el.addEventListener("change", onFormChanged);
+    el.addEventListener("input", onFormChanged);
   });
   [startTime, endTime].forEach((el) => {
     el.addEventListener("blur", () => normalizeTimeInput(el));
   });
 
   initDefaults();
+  syncExportAvailability();
 })();

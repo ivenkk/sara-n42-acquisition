@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .config import AppConfig, ConfigStore, InstrumentConfig, load_config
-from .n42_parser import SpectrumData, parse_n42, sort_key_measurement_time
+from .n42_parser import SpectrumData, build_search_csv, parse_n42, sort_key_measurement_time
 from .scheduler import AcquisitionScheduler
 from .storage import ensure_storage_layout, find_local_n42, list_local_n42
 
@@ -245,6 +245,39 @@ def create_app(
         return StreamingResponse(
             buf,
             media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+
+    @app.get("/api/search/download.csv")
+    def api_search_download_csv(
+        start: str = Query(...),
+        end: str = Query(...),
+        host: str | None = Query(None),
+    ) -> StreamingResponse:
+        """CSV export: one row per matching .n42 (same filters as ZIP download)."""
+        cfg = current_config()
+        start_dt, end_dt = _parse_range(start, end)
+        matches = _search_matches(cfg, host=host, start=start_dt, end=end_dt)
+        if not matches:
+            raise HTTPException(status_code=404, detail="没有符合条件的文件")
+
+        # Stable order: measurement time ascending, then host + filename.
+        matches_sorted = sorted(
+            matches,
+            key=lambda item: (
+                _naive(item[2].measurement_time) or datetime.min,
+                item[0].host,
+                item[1].name,
+            ),
+        )
+        payload = build_search_csv([data for _inst, _path, data in matches_sorted])
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        filename = f"sara_n42_{stamp}.csv"
+        return StreamingResponse(
+            io.BytesIO(payload),
+            media_type="text/csv; charset=utf-8",
             headers={
                 "Content-Disposition": f'attachment; filename="{filename}"',
             },
