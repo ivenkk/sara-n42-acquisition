@@ -64,6 +64,10 @@ def test_api_files_and_spectrum(sample_config: Path, fixtures_dir: Path):
     assert 'type="datetime-local"' not in r.text
     assert 'id="btn-download-csv"' in r.text
     assert "导出 CSV" in r.text
+    assert "search.js?v=" in r.text
+    # Export buttons are enabled from valid defaults; not hard-disabled in HTML.
+    assert 'id="btn-download-csv" disabled' not in r.text
+    assert "下载 ZIP / 导出 CSV" in r.text
 
 
 def test_api_spectra_latest(sample_config: Path, fixtures_dir: Path):
