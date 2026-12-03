@@ -38,6 +38,15 @@ body {
 
 .brand {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+/* Crest + product title: one horizontal line, same flex row */
+.brand-row {
+  display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: center;
@@ -54,25 +63,20 @@ body {
   flex: 0 0 auto;
 }
 
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-}
-
-.brand h1 {
+.brand-row h1 {
   margin: 0;
   font-size: 1.75rem;
   letter-spacing: 0.05em;
   font-weight: 750;
   color: var(--accent);
-  line-height: 1.15;
+  line-height: 1;
   white-space: nowrap;
+  flex: 0 0 auto;
 }
 
-.brand p {
-  margin: 0.2rem 0 0;
+.brand-sub {
+  margin: 0;
+  margin-left: calc(96px + 1rem);
   color: var(--muted);
   font-size: 0.92rem;
 }
@@ -299,8 +303,11 @@ button:disabled {
     width: 76px;
     max-height: 70px;
   }
-  .brand h1 {
+  .brand-row h1 {
     font-size: 1.45rem;
+  }
+  .brand-sub {
+    margin-left: calc(76px + 1rem);
   }
   .field.actions {
     flex-wrap: wrap;
