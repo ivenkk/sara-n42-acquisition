@@ -51,14 +51,15 @@ def test_csv_column_order_and_missing_nuclide(fixtures_dir: Path):
         "Te-129",
         "Pb-214",
     )
-    assert CSV_HEADERS[:3] == ("文件名", "测量时间", "剂量率")
-    assert CSV_HEADERS[3:] == CSV_NUCLIDE_COLUMNS
+    assert CSV_HEADERS[:3] == ("文件名", "测量时间", "剂量率(uSv/h)")
+    assert CSV_HEADERS[3:] == tuple(f"{n}(Bq/L)" for n in CSV_NUCLIDE_COLUMNS)
 
     row = spectrum_csv_row(data)
     assert len(row) == len(CSV_HEADERS)
     assert row[0] == "sample_5min.n42"
     assert row[1] == "2026-11-20 20:00:00"
-    assert row[2] == "9.550e-02 uSv/h"
+    assert row[2] == "0.0955"  # decimal only; unit in header
+    assert "e-" not in row[2].lower()
     assert row[3] == "381.864"  # K-40
     assert row[4] == "28.5169"  # Bi-214
     assert row[5] == "0"  # Am-241 present but undetected
@@ -67,6 +68,9 @@ def test_csv_column_order_and_missing_nuclide(fixtures_dir: Path):
     payload = build_search_csv([data]).decode("utf-8-sig")
     lines = payload.strip().splitlines()
     assert lines[0] == ",".join(CSV_HEADERS)
+    assert "剂量率(uSv/h)" in lines[0]
+    assert "K-40(Bq/L)" in lines[0]
+    assert "Pb-214(Bq/L)" in lines[0]
     assert lines[1].endswith(",0,0,0,0,0,")  # zeros then empty Pb-214
 
 

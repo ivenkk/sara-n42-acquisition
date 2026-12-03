@@ -29,6 +29,7 @@ _NAIVE_ASSUMED_TZ = timezone.utc
 
 # Ordered nuclide columns for search-page CSV export (verified against SARA N42).
 # Activities come from NuclideAnalysis/Nuclide/NuclideActivity; missing → empty cell.
+# N42: ActivityUnits="Bq" + sara:ActivityRelation="l" → concentration Bq/L; CSV headers use Bq/L.
 CSV_NUCLIDE_COLUMNS: tuple[str, ...] = (
     "K-40",
     "Bi-214",
@@ -40,11 +41,13 @@ CSV_NUCLIDE_COLUMNS: tuple[str, ...] = (
     "Te-129",
     "Pb-214",
 )
+CSV_ACTIVITY_UNIT = "Bq/L"
+CSV_DOSE_HEADER = "剂量率(uSv/h)"
 CSV_HEADERS: tuple[str, ...] = (
     "文件名",
     "测量时间",
-    "剂量率",
-    *CSV_NUCLIDE_COLUMNS,
+    CSV_DOSE_HEADER,
+    *(f"{name}({CSV_ACTIVITY_UNIT})" for name in CSV_NUCLIDE_COLUMNS),
 )
 
 
@@ -75,7 +78,7 @@ class SpectrumData:
     dose_rate: float | None = None
     dose_rate_unit: str | None = None
     dose_rate_display: str = _UNKNOWN
-    # NuclideName → NuclideActivity (Bq per NuclideAnalysis/@ActivityUnits).
+    # NuclideName → NuclideActivity (N42 ActivityUnits=Bq with ActivityRelation=l → Bq/L).
     # Only names with a parseable NuclideActivity child are present; absent → empty CSV cell.
     nuclide_activities: dict[str, float] = field(default_factory=dict)
     error: str | None = None
@@ -277,7 +280,8 @@ def _parse_nuclide_activities(root: ET.Element) -> dict[str, float]:
 
     Verified against SARA N42.42 files under data/: each identified nuclide is a
     direct child of NuclideAnalysis with NuclideName / NuclideActivity text.
-    Units come from NuclideAnalysis/@ActivityUnits (typically ``Bq``).
+    Units: N42 sets ActivityUnits="Bq" and typically sara:ActivityRelation="l"
+    (per litre). CSV headers label these as Bq/L; cell values are the raw numbers.
     Only entries with a parseable NuclideActivity are returned; a missing
     NuclideActivity element means the nuclide is absent from the map (CSV cell
     left empty). A present ``0`` is kept as 0.0.
@@ -308,19 +312,30 @@ def _parse_nuclide_activities(root: ET.Element) -> dict[str, float]:
     return activities
 
 
-def _format_activity(value: float) -> str:
-    """Compact numeric text for CSV cells (0 stays ``0``)."""
+def _format_csv_decimal(value: float) -> str:
+    """Plain decimal for CSV cells (never scientific notation; 0 stays ``0``)."""
     if value == 0:
         return "0"
-    return f"{value:g}"
+    # Fixed digits then strip trailing zeros so 0.0955 stays decimal, not 9.55e-02.
+    text = f"{value:.12f}".rstrip("0").rstrip(".")
+    return text if text else "0"
+
+
+def _format_activity(value: float) -> str:
+    """Numeric activity text for CSV cells (0 stays ``0``)."""
+    return _format_csv_decimal(value)
 
 
 def spectrum_csv_row(data: SpectrumData) -> list[str]:
     """One CSV data row matching :data:`CSV_HEADERS` column order."""
+    if data.dose_rate is None:
+        dose_cell = ""
+    else:
+        dose_cell = _format_csv_decimal(data.dose_rate)
     row = [
         data.filename,
         data.measurement_time_display,
-        data.dose_rate_display,
+        dose_cell,
     ]
     for name in CSV_NUCLIDE_COLUMNS:
         if name in data.nuclide_activities:

@@ -267,7 +267,8 @@ def test_api_search_download_csv(sample_config: Path, fixtures_dir: Path):
     data_row = rows[1]
     assert data_row[0] == "demo_5min.n42"
     assert data_row[1] == "2026-11-20 20:00:00"
-    assert data_row[2] == "9.550e-02 uSv/h"
+    assert data_row[2] == "0.0955"  # unit only in 剂量率(uSv/h) header
+    assert "e-" not in data_row[2].lower()
     # Columns 4–12 follow CSV_NUCLIDE_COLUMNS order; Pb-214 omitted in fixture → empty.
     assert data_row[3 : 3 + len(CSV_NUCLIDE_COLUMNS)] == [
         "381.864",
