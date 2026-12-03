@@ -49,12 +49,17 @@ def test_api_files_and_spectrum(sample_config: Path, fixtures_dir: Path):
 
     r = client.get("/")
     assert r.status_code == 200
-    assert "SARA N42" in r.text
+    assert "SARA LDXY" in r.text
+    assert "辽东学院" in r.text
+    assert "/static/brand/liaodong-university-logo.png" in r.text
     assert "实时能谱" in r.text
     assert 'id="file-list"' not in r.text
 
     r = client.get("/search")
     assert r.status_code == 200
+    assert "SARA LDXY" in r.text
+    assert "辽东学院" in r.text
+    assert "/static/brand/liaodong-university-logo.png" in r.text
     assert "检索下载" in r.text
     assert 'id="start-date"' in r.text
     assert 'id="start-time"' in r.text
